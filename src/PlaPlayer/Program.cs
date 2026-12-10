@@ -51,7 +51,7 @@ internal static class SelfTest
 
         try
         {
-            Core.Initialize();
+            LibVLCSharp.Shared.Core.Initialize();
             using var vlc = new LibVLC();
             using var player = new MediaPlayer(vlc);
             lines.Add("VLC_OK " + vlc.Version);

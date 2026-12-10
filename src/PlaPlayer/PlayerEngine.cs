@@ -32,7 +32,7 @@ public sealed class PlayerEngine : IDisposable
     private void EnsurePlayer()
     {
         if (_player != null) return;
-        if (!_coreReady) { Core.Initialize(); _coreReady = true; }
+        if (!_coreReady) { LibVLCSharp.Shared.Core.Initialize(); _coreReady = true; }
         _vlc = new LibVLC();
         _player = new MediaPlayer(_vlc);
         _player.EndReached += (_, _) => Next(auto: true);
