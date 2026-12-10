@@ -1,10 +1,67 @@
-# BUILD REPORT — PLA Player untuk Windows v1
+# BUILD REPORT — PLA Player untuk Windows
 
 Tanggal: Kamis, 2026-12-10 (WIB)
 Repo: https://github.com/anwarlutfi58-cmd/pla-player-windows
 Aplikasi: **PLA Player** untuk Windows — C# .NET 8 WinForms (ramah NVDA)
 
-## Hasil akhir (commit 4092205)
+## Ronde 2 — mode lanjut lengkap + unduhan MP3 (commit 3a3409b)
+
+Perintah Lutfi: "kenapa nggak sekalian" — dua batas v1 dituntaskan sekalian.
+
+| Cek | Hasil |
+|---|---|
+| GitHub Actions run **48512827453** | ✅ SUCCESS — semua 13 step hijau (tes, unduh yt-dlp + ffmpeg, publish, tanda tangan, self-test, zip): https://github.com/anwarlutfi58-cmd/pla-player-windows/actions/runs/48512827453 |
+| Artifact **PLA-Player-Windows** | ✅ Satu-satunya artifact, 269.915.064 byte (±257 MB, naik dari ±178 MB karena ffmpeg + ffprobe ikut terbundel), tidak kosong, belum kedaluwarsa |
+| Tes unit di CI | ✅ **24 lulus, 0 gagal** (12 lama + 12 baru khusus mode lanjut) |
+| Self-test paket jadi di runner | ✅ `YTDLP_OK 2026.12.06`, `FFMPEG_OK ffmpeg version 9.1-essentials_build-www.gyan.dev`, `VLC_OK 3.0.21 Vetinari`, `SELFTEST_OK` |
+| Penandatanganan | ✅ signtool di CI, signer CN=Anwar, O=Anwar editor, C=ID (sertifikat PLA yang sama; status rantai UnknownError seperti v1 karena self-signed di runner — bukan NotSigned) |
+
+Yang baru di ronde 2:
+
+- **Mode lanjut putar lengkap seperti Android.** Selain Campur, sekarang
+  ada **Berdasarkan Channel** (berikutnya dari channel yang sama; bila
+  habis/tidak ada, status jujur "Tidak ada lagi lagu dari channel yang
+  sama di antrean. Lanjut dengan mode Campur." lalu jatuh ke urutan
+  Campur) dan **Acak** (acak tanpa pengulangan — setiap lagu satu kali
+  sampai antrean habis). Pilihan mode tampil sebagai **daftar vertikal
+  satu per baris** di jendela utama DAN di Pengaturan, tersimpan, dan
+  dipakai tombol Berikutnya, pintasan Ctrl+Kanan, maupun lanjut otomatis.
+  Logika pemilihnya fungsi murni `NextTrackPicker` di Core, dites unit:
+  urutan Campur, habis-antrean Campur, lompatan Channel, pencocokan
+  channel tak peka huruf, Channel habis -> Campur bertanda, Channel habis
+  di ujung -> habis bertanda, Acak tanpa ulang sampai habis (Random
+  berbiji tetap), Acak semua terputar -> habis, antrean kosong/indeks
+  tidak sah, dan bolak-balik nama mode.
+- **Unduh Audio sekarang MP3.** ffmpeg resmi terbundel: build statis
+  **gyan.dev essentials, ffmpeg 9.1** (versi tercatat juga di
+  `ffmpeg-version.txt` di dalam paket; ffmpeg.exe + ffprobe.exe di folder
+  aplikasi). Unduhan memakai `yt-dlp -x --audio-format mp3
+  --audio-quality 0` (kualitas terbaik), tombolnya kini bernama
+  "Unduh Audio MP3".
+
+Bukti unduh MP3 nyata (komputer pembangun, yt-dlp 2026.12.06 — versi yang
+sama dengan yang terbundel — dengan pipa perintah yang sama persis
+seperti aplikasi):
+
+- Lagu uji: "NOAH - Separuh Aku (Official Music Video)" (Musica Studios,
+  261 detik, id b0ZBBjViV8Y, diambil dari pencarian yt-dlp).
+- Hasil: berkas **.mp3 7.787.277 byte**, header berkas **ID3**, ffprobe:
+  `codec_name=mp3`, `format_name=mp3`, 48.000 Hz stereo, durasi
+  260,5 detik (sesuai lagu aslinya).
+- Step bukti yang sama juga dipasang di CI memakai yt-dlp.exe + ffmpeg.exe
+  terbundel di runner Windows, tetapi di sana YouTube menolak IP pusat
+  data GitHub ("Sign in to confirm you're not a bot") sehingga step itu
+  ditandai continue-on-error; bukti yang mengikat adalah unduhan nyata di
+  komputer pembangun di atas. Di laptop Lutfi (IP rumahan) pipa yang sama
+  berjalan seperti pada bukti lokal.
+
+Catatan: commit laporan ini memicu pipeline yang sama sekali lagi pada
+kode yang identik; run yang dicatat di atas adalah run pembangunan kode
+ronde 2 (commit 3a3409b).
+
+---
+
+## v1 (riwayat) — Hasil akhir (commit 4092205)
 
 | Cek | Hasil |
 |---|---|
