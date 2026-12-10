@@ -1,0 +1,85 @@
+name: Build PLA Player Windows
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Unit tests
+        run: dotnet test tests/PlaPlayer.Tests/PlaPlayer.Tests.csproj -c Release --nologo
+
+      - name: Download yt-dlp (official release)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force tools | Out-Null
+          Invoke-WebRequest -Uri "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe" -OutFile tools/yt-dlp.exe
+          $ver = & ./tools/yt-dlp.exe --version
+          Write-Host "yt-dlp version: $ver"
+          $ver | Out-File -Encoding ascii tools/yt-dlp-version.txt
+
+      - name: Publish self-contained
+        run: dotnet publish src/PlaPlayer/PlaPlayer.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+
+      - name: Assemble portable package
+        shell: pwsh
+        run: |
+          Copy-Item tools/yt-dlp.exe publish/yt-dlp.exe
+          Copy-Item tools/yt-dlp-version.txt publish/yt-dlp-version.txt
+          Copy-Item BACA-DULU.txt publish/BACA-DULU.txt
+          Copy-Item PLA-Player.cer publish/PLA-Player.cer
+
+      - name: Sign PLA-Player.exe with the PLA certificate
+        shell: pwsh
+        env:
+          WIN_CERT_BASE64: ${{ secrets.WIN_CERT_BASE64 }}
+          WIN_CERT_PASSWORD: ${{ secrets.WIN_CERT_PASSWORD }}
+        run: |
+          if ([string]::IsNullOrEmpty($env:WIN_CERT_BASE64)) { throw "WIN_CERT_BASE64 secret belum terpasang" }
+          $pfx = Join-Path $env:RUNNER_TEMP "pla-win.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WIN_CERT_BASE64))
+          $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" |
+            Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+          Write-Host "signtool: $signtool"
+          $exe = "publish/PLA-Player.exe"
+          & $signtool sign /fd SHA256 /f $pfx /p $env:WIN_CERT_PASSWORD /tr http://timestamp.digicert.com /td SHA256 $exe
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "Penandatanganan dengan timestamp gagal, mencoba tanpa timestamp."
+            & $signtool sign /fd SHA256 /f $pfx /p $env:WIN_CERT_PASSWORD $exe
+            if ($LASTEXITCODE -ne 0) { throw "signtool gagal menandatangani" }
+          }
+          Remove-Item $pfx -Force
+          $sig = Get-AuthenticodeSignature $exe
+          Write-Host "Signature status: $($sig.Status)"
+          Write-Host "Signer: $($sig.SignerCertificate.Subject)"
+          if ($sig.Status -eq 'NotSigned') { throw "EXE tidak bertanda tangan" }
+
+      - name: Self-test the shipped package
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "publish/PLA-Player.exe" -ArgumentList "--self-test" -Wait -PassThru
+          Write-Host "Self-test exit code: $($p.ExitCode)"
+          if (Test-Path publish/pla-selftest.txt) { Get-Content publish/pla-selftest.txt }
+          if ($p.ExitCode -ne 0) { throw "Self-test gagal" }
+          if (-not (Select-String -Path publish/pla-selftest.txt -Pattern "SELFTEST_OK" -Quiet)) { throw "SELFTEST_OK tidak ditemukan" }
+          Remove-Item publish/pla-selftest.txt -Force
+
+      - name: Zip package
+        shell: pwsh
+        run: Compress-Archive -Path publish/* -DestinationPath PLA-Player-Windows.zip -Force
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PLA-Player-Windows
+          path: PLA-Player-Windows.zip

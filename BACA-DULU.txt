@@ -1,0 +1,77 @@
+PLA PLAYER UNTUK WINDOWS - BACA DULU
+====================================
+
+APLIKASI INI PORTABLE - TIDAK ADA PROSES INSTAL YANG BISA GAGAL.
+Anda tidak memasang apa pun seperti program biasa. Cukup:
+
+1. Ekstrak (unzip) SELURUH isi berkas ZIP ini ke satu folder di laptop,
+   misalnya folder "PLA Player" di Dokumen. Jangan menjalankan dari dalam
+   ZIP yang belum diekstrak.
+2. Buka folder itu, lalu jalankan berkas: PLA-Player.exe
+3. Selesai. Lagu bisa dicari dan diputar. Bila jendela diperkecil
+   (minimize), lagu tetap berbunyi.
+
+
+BILA WINDOWS MENAMPILKAN PERINGATAN SMARTSCREEN
+------------------------------------------------
+Saat pertama kali dijalankan, Windows mungkin menampilkan layar biru
+"Windows melindungi PC Anda" (Windows protected your PC). Itu PERINGATAN,
+bukan penolakan - aplikasinya TETAP BISA dijalankan. Caranya:
+
+1. Klik "Info selengkapnya" (More info).
+2. Klik tombol "Tetap jalankan" (Run anyway) yang muncul setelahnya.
+3. Aplikasi terbuka seperti biasa. Peringatan ini biasanya hanya muncul
+   sekali.
+
+SUPAYA TIDAK ADA PERINGATAN LAGI (PASANG SERTIFIKAT, SEKALI SAJA)
+-----------------------------------------------------------------
+Paket ini sudah ditandatangani dengan sertifikat PLA milik Anwar sendiri
+(sertifikat yang sama dengan aplikasi Android PLA). Windows belum mengenal
+sertifikat buatan sendiri, jadi ada peringatan di atas. Supaya hilang
+selamanya di laptop Anda, pasang sertifikat publiknya sekali saja:
+
+1. Di folder aplikasi ada berkas: PLA-Player.cer
+2. Buka Command Prompt, pindah ke folder aplikasi, lalu jalankan dua
+   perintah ini:
+
+   certutil -user -addstore Root PLA-Player.cer
+   certutil -user -addstore TrustedPublisher PLA-Player.cer
+
+   (Cara lain: klik dua kali PLA-Player.cer, pilih "Install Certificate",
+   "Current User", "Place all certificates in the following store",
+   pilih "Trusted Root Certification Authorities". Ulangi sekali lagi dan
+   pilih "Trusted Publishers".)
+
+3. Setelah itu, PLA-Player.exe dan aplikasi Windows PLA berikutnya yang
+   memakai sertifikat sama akan berjalan tanpa peringatan di laptop ini.
+
+Catatan jujur: cara ini menghilangkan peringatan di laptop yang sudah
+memasang sertifikatnya (laptop Anda sendiri). Di komputer orang lain yang
+belum memasang sertifikat, peringatan SmartScreen tetap muncul - untuk
+menghilangkannya di semua komputer perlu sertifikat resmi berbayar atau
+distribusi lewat Microsoft Store.
+
+
+PINTASAN KEYBOARD
+-----------------
+- Tab / Shift+Tab : berpindah antar tombol dan daftar (dibacakan NVDA)
+- Enter di kotak pencarian : mulai mencari
+- Enter / klik dua kali di daftar lagu : putar lagu itu
+- Ctrl + Enter : putar lagu terpilih
+- Ctrl + Spasi : jeda / lanjutkan
+- Ctrl + Kanan : lagu berikutnya
+- Ctrl + Kiri : lagu sebelumnya
+- Ctrl + Atas / Bawah : volume naik / turun
+
+
+CATATAN LAIN
+------------
+- Butuh koneksi internet untuk mencari dan memutar lagu dari YouTube.
+- Di Pengaturan ada tombol "Perbarui Mesin Pencari (yt-dlp)" - pakai bila
+  suatu hari pencarian mendadak gagal (YouTube mengubah sistemnya).
+- Kualitas streaming (Rendah / Menengah / Tinggi), folder unduhan, ukuran
+  teks, dan warna aksen diatur di jendela Pengaturan.
+- Data Anda (Playlist, Riwayat, Pengaturan) tersimpan di folder
+  %AppData%\PlaPlayer di laptop.
+- Audio unduhan tersimpan dalam format aslinya dari YouTube
+  (m4a atau webm/opus) di folder unduhan yang Anda pilih.
