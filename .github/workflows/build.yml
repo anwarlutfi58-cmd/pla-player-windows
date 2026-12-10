@@ -29,7 +29,10 @@ jobs:
           $ver | Out-File -Encoding ascii tools/yt-dlp-version.txt
 
       - name: Publish self-contained
-        run: dotnet publish src/PlaPlayer/PlaPlayer.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+        # Bukan single-file: LibVLCSharp harus menemukan folder libvlc di
+        # samping exe (terbukti dari self-test run 2 - single-file gagal
+        # memuat libvlc). Paket tetap portable: satu folder di-zip.
+        run: dotnet publish src/PlaPlayer/PlaPlayer.csproj -c Release -r win-x64 --self-contained true -o publish
 
       - name: Assemble portable package
         shell: pwsh
