@@ -13,6 +13,7 @@ public sealed class SettingsForm : Form
     private readonly TextBox _folderBox = new();
     private readonly ComboBox _textSizeCombo = new();
     private readonly ComboBox _accentCombo = new();
+    private readonly ListBox _modeList = new();
     private readonly Label _statusLabel = new();
 
     public SettingsForm(AppSettings settings, YtDlpService ytdlp)
@@ -22,7 +23,7 @@ public sealed class SettingsForm : Form
 
         Text = "Pengaturan PLA Player";
         Width = 560;
-        Height = 430;
+        Height = 500;
         StartPosition = FormStartPosition.CenterParent;
         Font = new Font("Segoe UI", 10f * settings.FontScale);
 
@@ -83,12 +84,23 @@ public sealed class SettingsForm : Form
         _accentCombo.SelectedItem = settings.AccentColorName;
         Controls.Add(_accentCombo);
 
+        var modeLabel = new Label { Text = "Mode Lanjut Putar:", AccessibleName = "Label mode lanjut putar" };
+        modeLabel.SetBounds(12, 294, 200, 23);
+        Controls.Add(modeLabel);
+
+        // Daftar vertikal, satu mode per baris, supaya ramah NVDA.
+        _modeList.AccessibleName = "Pilihan mode lanjut putar";
+        _modeList.SetBounds(12, 320, 300, 58);
+        _modeList.Items.AddRange(NextTrackPicker.DisplayNames);
+        _modeList.SelectedItem = settings.PlayModeName;
+        Controls.Add(_modeList);
+
         var updateButton = new Button
         {
             Text = "Perbarui Mesin Pencari (yt-dlp)",
             AccessibleName = "Tombol perbarui mesin pencari yt-dlp"
         };
-        updateButton.SetBounds(12, 294, 280, 32);
+        updateButton.SetBounds(12, 392, 280, 32);
         updateButton.Click += async (_, _) =>
         {
             updateButton.Enabled = false;
@@ -108,22 +120,23 @@ public sealed class SettingsForm : Form
         Controls.Add(updateButton);
 
         _statusLabel.AccessibleName = "Status pengaturan";
-        _statusLabel.SetBounds(12, 334, 520, 23);
+        _statusLabel.SetBounds(12, 432, 520, 23);
         Controls.Add(_statusLabel);
 
         var saveButton = new Button { Text = "Simpan", AccessibleName = "Tombol simpan pengaturan", DialogResult = DialogResult.OK };
-        saveButton.SetBounds(304, 294, 110, 32);
+        saveButton.SetBounds(304, 392, 110, 32);
         saveButton.Click += (_, _) =>
         {
             if (_qualityCombo.SelectedItem is string q) settings.QualityName = q;
             settings.DownloadFolder = _folderBox.Text.Trim();
             if (_textSizeCombo.SelectedItem is string t) settings.TextSizeName = t;
             if (_accentCombo.SelectedItem is string a) settings.AccentColorName = a;
+            if (_modeList.SelectedItem is string md) settings.PlayModeName = md;
         };
         Controls.Add(saveButton);
 
         var cancelButton = new Button { Text = "Batal", AccessibleName = "Tombol batal", DialogResult = DialogResult.Cancel };
-        cancelButton.SetBounds(422, 294, 110, 32);
+        cancelButton.SetBounds(422, 392, 110, 32);
         Controls.Add(cancelButton);
 
         AcceptButton = saveButton;

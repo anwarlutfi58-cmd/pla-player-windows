@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using LibVLCSharp.Shared;
 using PlaPlayer.Core;
 
@@ -19,9 +20,10 @@ internal static class Program
     }
 }
 
-/// <summary>Uji mandiri tanpa tampilan: memeriksa yt-dlp terbundel dan
-/// inisialisasi VLC. Hasil ditulis ke pla-selftest.txt di samping aplikasi
-/// dan kode keluar 0 bila semua beres. Dipakai CI sebagai gerbang artifact.</summary>
+/// <summary>Uji mandiri tanpa tampilan: memeriksa yt-dlp terbundel,
+/// ffmpeg terbundel (untuk unduhan MP3), dan inisialisasi VLC. Hasil
+/// ditulis ke pla-selftest.txt di samping aplikasi dan kode keluar 0
+/// bila semua beres. Dipakai CI sebagai gerbang artifact.</summary>
 internal static class SelfTest
 {
     public static int Run()
@@ -45,6 +47,38 @@ internal static class SelfTest
             catch (Exception ex)
             {
                 lines.Add("YTDLP_FAIL " + ex.Message);
+                ok = false;
+            }
+        }
+
+        string ffmpegPath = Path.Combine(AppContext.BaseDirectory, "ffmpeg.exe");
+        if (!File.Exists(ffmpegPath))
+        {
+            lines.Add("FFMPEG_MISSING");
+            ok = false;
+        }
+        else
+        {
+            try
+            {
+                var psi = new ProcessStartInfo
+                {
+                    FileName = ffmpegPath,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+                psi.ArgumentList.Add("-version");
+                using var proc = Process.Start(psi)!;
+                string stdout = proc.StandardOutput.ReadToEnd();
+                proc.WaitForExit();
+                string firstLine = stdout.Split('\n').FirstOrDefault()?.Trim() ?? "";
+                lines.Add("FFMPEG_OK " + firstLine);
+            }
+            catch (Exception ex)
+            {
+                lines.Add("FFMPEG_FAIL " + ex.Message);
                 ok = false;
             }
         }

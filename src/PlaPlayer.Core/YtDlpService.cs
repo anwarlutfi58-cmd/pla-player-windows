@@ -70,14 +70,17 @@ public sealed class YtDlpService
         return picked.Url;
     }
 
-    /// <summary>Unduh berkas audio (format aslinya dari YouTube) ke folder tujuan.
-    /// Mengembalikan daftar nama berkas baru yang muncul di folder itu.</summary>
+    /// <summary>Unduh lagu sebagai berkas MP3 (kualitas audio terbaik,
+    /// dikonversi oleh ffmpeg.exe yang terbundel di samping aplikasi)
+    /// ke folder tujuan.</summary>
     public async Task DownloadAudioAsync(Song song, string folder, CancellationToken ct = default)
     {
         Directory.CreateDirectory(folder);
         await RunAsync(new[]
         {
             "-f", "bestaudio/best", "--no-warnings", "--no-playlist",
+            "-x", "--audio-format", "mp3", "--audio-quality", "0",
+            "--ffmpeg-location", AppContext.BaseDirectory,
             "-o", Path.Combine(folder, "%(title)s.%(ext)s"),
             song.WatchUrl
         }, ct);

@@ -64,14 +64,34 @@ PINTASAN KEYBOARD
 - Ctrl + Atas / Bawah : volume naik / turun
 
 
+MODE LANJUT PUTAR
+-----------------
+Mode ini menentukan lagu apa yang diputar setelah lagu yang sedang
+berbunyi selesai (dan saat Anda menekan tombol Berikutnya). Pilihannya
+ada sebagai daftar vertikal di jendela utama dan di Pengaturan - satu
+mode per baris:
+
+- Campur: lagu berikutnya mengikuti urutan daftar seperti biasa.
+- Berdasarkan Channel: lagu berikutnya diambil dari channel yang sama
+  dengan lagu yang sedang diputar. Bila lagu dari channel itu sudah
+  habis di daftar, aplikasi memberi tahu lewat status lalu kembali ke
+  mode Campur.
+- Acak: lagu berikutnya dipilih acak dari daftar, tanpa pengulangan -
+  setiap lagu diputar satu kali dulu sampai seluruh daftar habis.
+
+Pilihan mode tersimpan dan tetap dipakai pada pemutaran berikutnya.
+
+
 CATATAN LAIN
 ------------
 - Butuh koneksi internet untuk mencari dan memutar lagu dari YouTube.
 - Di Pengaturan ada tombol "Perbarui Mesin Pencari (yt-dlp)" - pakai bila
   suatu hari pencarian mendadak gagal (YouTube mengubah sistemnya).
 - Kualitas streaming (Rendah / Menengah / Tinggi), folder unduhan, ukuran
-  teks, dan warna aksen diatur di jendela Pengaturan.
+  teks, warna aksen, dan mode lanjut putar diatur di jendela Pengaturan.
 - Data Anda (Playlist, Riwayat, Pengaturan) tersimpan di folder
   %AppData%\PlaPlayer di laptop.
-- Audio unduhan tersimpan dalam format aslinya dari YouTube
-  (m4a atau webm/opus) di folder unduhan yang Anda pilih.
+- Tombol "Unduh Audio MP3" menyimpan lagu sebagai berkas MP3 (kualitas
+  terbaik) di folder unduhan yang Anda pilih. Pengubah formatnya
+  (ffmpeg) sudah terbundel di dalam paket aplikasi, tidak perlu memasang
+  apa pun lagi.

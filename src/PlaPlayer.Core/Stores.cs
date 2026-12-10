@@ -10,9 +10,11 @@ public sealed class AppSettings
     public string TextSizeName { get; set; } = "Sedang";
     public string AccentColorName { get; set; } = "Merah";
     public string PlaylistSortName { get; set; } = "Pertama ditambahkan";
+    public string PlayModeName { get; set; } = "Campur";
 
     public StreamingQuality Quality => QualityPolicy.FromDisplayName(QualityName);
     public PlaylistSortMode PlaylistSort => PlaylistSorter.FromDisplayName(PlaylistSortName);
+    public PlayMode PlayMode => NextTrackPicker.FromDisplayName(PlayModeName);
 
     /// <summary>Pengali ukuran huruf UI menurut pilihan Ukuran Teks.</summary>
     public float FontScale => TextSizeName switch

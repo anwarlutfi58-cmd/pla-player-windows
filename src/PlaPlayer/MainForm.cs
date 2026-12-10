@@ -39,6 +39,8 @@ public sealed class MainForm : Form
     private readonly Button _removePlaylistButton = new();
     private readonly Button _downloadButton = new();
     private readonly Button _settingsButton = new();
+    private readonly Label _modeLabel = new();
+    private readonly ListBox _modeList = new();
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 500 };
 
     public MainForm()
@@ -49,9 +51,11 @@ public sealed class MainForm : Form
 
         Text = "PLA Player";
         Width = 900;
-        Height = 640;
+        Height = 716;
         StartPosition = FormStartPosition.CenterScreen;
         KeyPreview = true;
+
+        _engine.Mode = _settings.PlayMode;
 
         BuildControls();
         ApplyAppearance();
@@ -59,6 +63,7 @@ public sealed class MainForm : Form
 
         _engine.StateChanged += () => BeginInvoke(UpdateTransportLabels);
         _engine.ErrorOccurred += msg => BeginInvoke(() => SetStatus(msg));
+        _engine.NoticeOccurred += msg => BeginInvoke(() => SetStatus(msg));
         _engine.AutoAdvanceRequested += idx => BeginInvoke(async () => await PlayQueueIndexAsync(idx));
         _timer.Tick += (_, _) => UpdateSeek();
         _timer.Start();
@@ -90,6 +95,8 @@ public sealed class MainForm : Form
             if (dlg.ShowDialog(this) == DialogResult.OK)
             {
                 JsonFileStore.Save(AppPaths.SettingsPath, _settings);
+                _engine.Mode = _settings.PlayMode;
+                _modeList.SelectedItem = _settings.PlayModeName;
                 ApplyAppearance();
                 SetStatus("Pengaturan disimpan.");
             }
@@ -180,7 +187,7 @@ public sealed class MainForm : Form
         _nextButton.Text = "Berikutnya";
         _nextButton.AccessibleName = "Tombol lagu Berikutnya";
         _nextButton.SetBounds(378, y, 110, 32);
-        _nextButton.Click += async (_, _) => { int i = _engine.NextIndex(); if (i >= 0) await PlayQueueIndexAsync(i); };
+        _nextButton.Click += async (_, _) => await PlayNextAsync();
         Controls.Add(_nextButton);
 
         _playAllButton.Text = "Putar Semua";
@@ -242,15 +249,37 @@ public sealed class MainForm : Form
         };
         Controls.Add(_removePlaylistButton);
 
-        _downloadButton.Text = "Unduh Audio";
-        _downloadButton.AccessibleName = "Tombol Unduh Audio lagu terpilih";
+        _downloadButton.Text = "Unduh Audio MP3";
+        _downloadButton.AccessibleName = "Tombol Unduh Audio lagu terpilih sebagai MP3";
         _downloadButton.SetBounds(396, 522, 150, 32);
         _downloadButton.Click += async (_, _) => await DownloadSelectedAsync();
         Controls.Add(_downloadButton);
 
+        _modeLabel.Text = "Mode Lanjut Putar:";
+        _modeLabel.AccessibleName = "Label mode lanjut putar";
+        _modeLabel.SetBounds(12, 562, 200, 23);
+        Controls.Add(_modeLabel);
+
+        // Daftar vertikal, satu mode per baris, supaya ramah NVDA.
+        _modeList.AccessibleName = "Pilihan mode lanjut putar";
+        _modeList.SetBounds(12, 588, 360, 58);
+        _modeList.Items.AddRange(NextTrackPicker.DisplayNames);
+        _modeList.SelectedItem = _settings.PlayModeName;
+        _modeList.SelectedIndexChanged += (_, _) =>
+        {
+            if (_modeList.SelectedItem is string m)
+            {
+                _settings.PlayModeName = m;
+                _engine.Mode = _settings.PlayMode;
+                JsonFileStore.Save(AppPaths.SettingsPath, _settings);
+                SetStatus("Mode lanjut putar: " + m + ".");
+            }
+        };
+        Controls.Add(_modeList);
+
         _statusLabel.Text = "Siap. Ketik judul lagu lalu tekan tombol Cari Lagu.";
         _statusLabel.AccessibleName = "Status aplikasi";
-        _statusLabel.SetBounds(12, 566, 844, 23);
+        _statusLabel.SetBounds(12, 656, 844, 23);
         Controls.Add(_statusLabel);
     }
 
@@ -328,11 +357,27 @@ public sealed class MainForm : Form
     {
         var song = _engine.Queue.ElementAtOrDefault(index);
         if (song == null) return;
-        _engine.SetQueue(_engine.Queue, index);
         SetStatus("Memuat lagu: " + song.Title);
         await _engine.PlayIndexAsync(index, _ytdlp, _settings.Quality);
         AddToHistory(song);
         UpdateTransportLabels();
+    }
+
+    /// <summary>Tombol Berikutnya: hormati Mode lanjut putar terpilih,
+    /// dan sampaikan dengan jujur bila mode Channel jatuh kembali ke Campur.</summary>
+    private async Task PlayNextAsync()
+    {
+        var pick = _engine.ComputeNextPick();
+        if (pick.Index < 0)
+        {
+            SetStatus(pick.FellBackToCampur
+                ? "Tidak ada lagi lagu dari channel yang sama, dan antrean sudah selesai."
+                : "Tidak ada lagu berikutnya. Antrean sudah selesai.");
+            return;
+        }
+        if (pick.FellBackToCampur)
+            SetStatus("Tidak ada lagi lagu dari channel yang sama di antrean. Lanjut dengan mode Campur.");
+        await PlayQueueIndexAsync(pick.Index);
     }
 
     private void AddToHistory(Song song)
@@ -350,12 +395,12 @@ public sealed class MainForm : Form
         string folder = string.IsNullOrWhiteSpace(_settings.DownloadFolder)
             ? AppPaths.DefaultDownloadFolder
             : _settings.DownloadFolder;
-        SetStatus("Mengunduh audio: " + song.Title + " ke folder " + folder);
+        SetStatus("Mengunduh audio MP3: " + song.Title + " ke folder " + folder);
         _downloadButton.Enabled = false;
         try
         {
             await _ytdlp.DownloadAudioAsync(song, folder);
-            SetStatus("Unduhan selesai: " + song.Title + " tersimpan di " + folder);
+            SetStatus("Unduhan MP3 selesai: " + song.Title + " tersimpan sebagai MP3 di " + folder);
         }
         catch (Exception ex)
         {
@@ -432,7 +477,7 @@ public sealed class MainForm : Form
             case Keys.Control | Keys.Space:
                 _engine.TogglePause(); UpdateTransportLabels(); return true;
             case Keys.Control | Keys.Right:
-                { int i = _engine.NextIndex(); if (i >= 0) _ = PlayQueueIndexAsync(i); return true; }
+                _ = PlayNextAsync(); return true;
             case Keys.Control | Keys.Left:
                 { int i = _engine.PrevIndex(); if (i >= 0) _ = PlayQueueIndexAsync(i); return true; }
             case Keys.Control | Keys.Up:

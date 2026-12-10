@@ -4,18 +4,26 @@ using PlaPlayer.Core;
 namespace PlaPlayer;
 
 /// <summary>Mesin putar berbasis VLC (LibVLCSharp) + antrean dari daftar aktif.
-/// Lanjut otomatis ke lagu berikutnya saat lagu selesai (mode Campur: urutan daftar).</summary>
+/// Lanjut otomatis ke lagu berikutnya saat lagu selesai, menurut Mode lanjut
+/// putar terpilih (Campur / Berdasarkan Channel / Acak) - logika pemilihannya
+/// ada di NextTrackPicker (PlaPlayer.Core) dan dites unit.</summary>
 public sealed class PlayerEngine : IDisposable
 {
     private LibVLC? _vlc;
     private MediaPlayer? _player;
+    private readonly HashSet<int> _played = new();
 
     public List<Song> Queue { get; private set; } = new();
     public int CurrentIndex { get; private set; } = -1;
     public Song? Current => CurrentIndex >= 0 && CurrentIndex < Queue.Count ? Queue[CurrentIndex] : null;
 
+    /// <summary>Mode lanjut putar aktif; dipakai tombol Berikutnya dan lanjut otomatis.</summary>
+    public PlayMode Mode { get; set; } = PlayMode.Campur;
+
     public event Action? StateChanged;
     public event Action<string>? ErrorOccurred;
+    /// <summary>Kabar jujur untuk status, mis. mode Channel habis lalu lanjut Campur.</summary>
+    public event Action<string>? NoticeOccurred;
 
     public bool IsPlaying => _player?.IsPlaying ?? false;
     public long LengthMs => _player?.Length ?? -1;
@@ -44,6 +52,7 @@ public sealed class PlayerEngine : IDisposable
     {
         Queue = songs.ToList();
         CurrentIndex = startIndex;
+        _played.Clear(); // antrean baru: catatan sudah-diputar mulai lagi
     }
 
     /// <summary>Putar lagu pada indeks antrean, mengambil URL audio lewat yt-dlp.</summary>
@@ -51,6 +60,7 @@ public sealed class PlayerEngine : IDisposable
     {
         if (index < 0 || index >= Queue.Count) return;
         CurrentIndex = index;
+        _played.Add(index);
         var song = Queue[index];
         EnsurePlayer();
         try
@@ -80,14 +90,13 @@ public sealed class PlayerEngine : IDisposable
         _player.Time = Math.Clamp(ms, 0, _player.Length);
     }
 
-    /// <summary>Berikutnya. Pengambilan URL dilakukan pemanggil lewat PlayIndexAsync;
-    /// di sini hanya memajukan indeks dan memberi tahu lagu terpilih.</summary>
-    public int NextIndex()
-    {
-        if (Queue.Count == 0) return -1;
-        int n = CurrentIndex + 1;
-        return n < Queue.Count ? n : -1;
-    }
+    /// <summary>Pilih indeks lagu berikutnya menurut Mode aktif, tanpa
+    /// mengubah keadaan apa pun. Index -1 pada hasil = antrean habis.</summary>
+    public NextPick ComputeNextPick() =>
+        NextTrackPicker.PickNext(Queue, CurrentIndex, Mode, _played);
+
+    /// <summary>Berikutnya menurut Mode aktif (dipakai tombol Berikutnya).</summary>
+    public int NextIndex() => ComputeNextPick().Index;
 
     public int PrevIndex()
     {
@@ -99,12 +108,21 @@ public sealed class PlayerEngine : IDisposable
     private void Next(bool auto)
     {
         // EndReached terpicu dari utas VLC; pemanggil (form) menangani putar
-        // berikutnya lewat peristiwa StateChanged setelah indeks dimajukan.
-        int n = NextIndex();
-        if (n >= 0)
+        // berikutnya lewat peristiwa AutoAdvanceRequested.
+        var pick = ComputeNextPick();
+        if (pick.Index >= 0)
         {
-            CurrentIndex = n;
-            AutoAdvanceRequested?.Invoke(n);
+            if (pick.FellBackToCampur)
+                NoticeOccurred?.Invoke(
+                    "Tidak ada lagi lagu dari channel yang sama di antrean. Lanjut dengan mode Campur.");
+            CurrentIndex = pick.Index;
+            AutoAdvanceRequested?.Invoke(pick.Index);
+        }
+        else
+        {
+            NoticeOccurred?.Invoke(pick.FellBackToCampur
+                ? "Tidak ada lagi lagu dari channel yang sama, dan antrean sudah selesai."
+                : "Antrean selesai diputar.");
         }
         StateChanged?.Invoke();
     }

@@ -28,6 +28,23 @@ jobs:
           Write-Host "yt-dlp version: $ver"
           $ver | Out-File -Encoding ascii tools/yt-dlp-version.txt
 
+      - name: Download ffmpeg (static Windows build, gyan.dev essentials)
+        shell: pwsh
+        run: |
+          # ffmpeg dipakai yt-dlp untuk mengubah unduhan menjadi MP3.
+          # Sumber: build statis resmi gyan.dev (essentials), dicatat versinya.
+          Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile tools/ffmpeg.zip
+          Expand-Archive tools/ffmpeg.zip -DestinationPath tools/ffmpeg-x -Force
+          $ff = Get-ChildItem tools/ffmpeg-x -Recurse -Filter ffmpeg.exe | Select-Object -First 1
+          $fp = Get-ChildItem tools/ffmpeg-x -Recurse -Filter ffprobe.exe | Select-Object -First 1
+          Copy-Item $ff.FullName tools/ffmpeg.exe
+          Copy-Item $fp.FullName tools/ffprobe.exe
+          $verLine = & ./tools/ffmpeg.exe -version | Select-Object -First 1
+          Write-Host "ffmpeg: $verLine"
+          $verLine | Out-File -Encoding ascii tools/ffmpeg-version.txt
+          Remove-Item tools/ffmpeg.zip -Force
+          Remove-Item tools/ffmpeg-x -Recurse -Force
+
       - name: Publish self-contained
         # Bukan single-file: LibVLCSharp harus menemukan folder libvlc di
         # samping exe (terbukti dari self-test run 2 - single-file gagal
@@ -39,6 +56,9 @@ jobs:
         run: |
           Copy-Item tools/yt-dlp.exe publish/yt-dlp.exe
           Copy-Item tools/yt-dlp-version.txt publish/yt-dlp-version.txt
+          Copy-Item tools/ffmpeg.exe publish/ffmpeg.exe
+          Copy-Item tools/ffprobe.exe publish/ffprobe.exe
+          Copy-Item tools/ffmpeg-version.txt publish/ffmpeg-version.txt
           Copy-Item BACA-DULU.txt publish/BACA-DULU.txt
           Copy-Item PLA-Player.cer publish/PLA-Player.cer
 
@@ -75,7 +95,32 @@ jobs:
           if (Test-Path publish/pla-selftest.txt) { Get-Content publish/pla-selftest.txt }
           if ($p.ExitCode -ne 0) { throw "Self-test gagal" }
           if (-not (Select-String -Path publish/pla-selftest.txt -Pattern "SELFTEST_OK" -Quiet)) { throw "SELFTEST_OK tidak ditemukan" }
+          if (-not (Select-String -Path publish/pla-selftest.txt -Pattern "FFMPEG_OK" -Quiet)) { throw "FFMPEG_OK tidak ditemukan" }
           Remove-Item publish/pla-selftest.txt -Force
+
+      - name: MP3 download proof (bundled yt-dlp + ffmpeg)
+        # Bukti tambahan di CI: unduh lagu uji pendek dengan pipa yang sama
+        # persis seperti aplikasi (bestaudio -> -x mp3), lalu validasi
+        # hasilnya dengan ffprobe terbundel. continue-on-error karena
+        # YouTube kadang menolak IP pusat data GitHub; bukti utama yang
+        # mengikat tercatat di BUILD-REPORT.md (diperoleh di komputer
+        # pembangun dengan yt-dlp + ffmpeg versi yang sama).
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force mp3proof | Out-Null
+          & ./publish/yt-dlp.exe -f "bestaudio/best" --no-warnings --no-playlist `
+            -x --audio-format mp3 --audio-quality 0 --ffmpeg-location publish `
+            -o "mp3proof/%(title)s.%(ext)s" "https://www.youtube.com/watch?v=b0ZBBjViV8Y"
+          if ($LASTEXITCODE -ne 0) { Write-Host "MP3_PROOF_GAGAL: yt-dlp keluar kode $LASTEXITCODE"; exit 1 }
+          $mp3 = Get-ChildItem mp3proof -Filter *.mp3 | Select-Object -First 1
+          if (-not $mp3) { Write-Host "MP3_PROOF_GAGAL: tidak ada berkas .mp3"; exit 1 }
+          Write-Host "MP3 file: $($mp3.Name) ($($mp3.Length) byte)"
+          $codec = & ./publish/ffprobe.exe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 $mp3.FullName
+          Write-Host "ffprobe codec: $codec"
+          if ($codec.Trim() -ne "mp3") { Write-Host "MP3_PROOF_GAGAL: codec bukan mp3"; exit 1 }
+          Write-Host "MP3_PROOF_OK codec=mp3 size=$($mp3.Length)"
+          Remove-Item mp3proof -Recurse -Force
 
       - name: Zip package
         shell: pwsh
